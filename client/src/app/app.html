@@ -1,0 +1,78 @@
+<a class="skip-link" href="#main">Перейти к содержимому</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a
+      class="brand"
+      [routerLink]="session.account() ? '/games' : '/login'"
+      aria-label="Тайный Санта — главная"
+      ><svg viewBox="0 0 48 48" aria-hidden="true">
+        <rect width="48" height="48" rx="13" fill="currentColor" />
+        <g
+          fill="none"
+          stroke="#f8edda"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M12 21h24v7H12zm3 7v11h18V28M24 21v18M24 21c-15 0-13-15-6-10 4 2 6 10 6 10s2-8 6-10c7-5 9 10-6 10"
+          />
+        </g></svg
+      ><span>Тайный Санта<small>ПОДАРКИ СО СМЫСЛОМ</small></span></a
+    >
+    @if (session.account(); as account) {
+      <nav class="desktop-nav" aria-label="Основное меню">
+        @for (item of navigation; track item.path) {
+          <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page"
+            ><span>{{ item.number }}</span
+            >{{ item.label }}</a
+          >
+        }
+        @if (session.isAdmin()) {
+          <a routerLink="/accounts" routerLinkActive="active" ariaCurrentWhenActive="page"
+            ><span>05</span>Аккаунты</a
+          >
+        }
+      </nav>
+      <div class="user-menu">
+        <button mat-button [matMenuTriggerFor]="accountMenu" aria-label="Меню аккаунта">
+          <span class="user-avatar" aria-hidden="true">{{
+            account.login.slice(0, 1).toUpperCase()
+          }}</span
+          ><span class="user-login"
+            >{{ account.login
+            }}<small>{{ session.isAdmin() ? 'Организатор' : 'Участник' }}</small></span
+          ><span aria-hidden="true">⌄</span></button
+        ><mat-menu #accountMenu="matMenu"
+          ><button mat-menu-item (click)="session.logout()">Выйти из аккаунта</button></mat-menu
+        >
+      </div>
+      <button
+        mat-stroked-button
+        class="mobile-nav-button"
+        [matMenuTriggerFor]="mobileMenu"
+        aria-label="Открыть меню"
+      >
+        ☰</button
+      ><mat-menu #mobileMenu="matMenu">
+        @for (item of navigation; track item.path) {
+          <a mat-menu-item [routerLink]="item.path">{{ item.label }}</a>
+        }
+        @if (session.isAdmin()) {
+          <a mat-menu-item routerLink="/accounts">Аккаунты</a>
+        }
+        <button mat-menu-item (click)="session.logout()">Выйти</button></mat-menu
+      >
+    } @else {
+      <span class="header-note">Дарить — это тоже получать.</span>
+    }
+  </div>
+</header>
+<main id="main" class="site-main" tabindex="-1"><router-outlet /></main>
+<footer class="site-footer">
+  <div>
+    <span class="footer-brand">Тайный Санта <span aria-hidden="true">✧</span></span
+    ><span>Немного тайны. Много тепла.</span>
+  </div>
+  <p>Учебный проект · Кроссплатформенная разработка</p>
+</footer>
