@@ -1,0 +1,76 @@
+name: Server verification and release
+on:
+  push:
+    branches: [main]
+    paths: ['server/**', 'postman/**', '.github/workflows/server.yml']
+  pull_request:
+    paths: ['server/**', 'postman/**', '.github/workflows/server.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.321'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Restore, build and test
+        shell: pwsh
+        run: |
+          dotnet restore server/SecretSanta.sln
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build server/SecretSanta.sln -c Release --no-restore
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet test server/SecretSanta.sln -c Release --no-build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Publish Windows x64
+        run: dotnet publish server/SecretSanta.Api -c Release -r win-x64 --self-contained true -o artifacts/win-x64
+      - name: Test published application and Postman collection
+        shell: pwsh
+        run: |
+          npm install --prefix .ci newman@6.2.3
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:NEWMAN_MODULE = Join-Path $PWD '.ci/node_modules/newman'
+          node server/SecretSanta.Tests/published-smoke.mjs artifacts/win-x64 postman/SecretSanta.postman_collection.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Package clean releases
+        shell: pwsh
+        run: |
+          Compress-Archive artifacts/win-x64/* artifacts/SecretSanta-win-x64.zip
+          Copy-Item postman/*.json artifacts/
+          Get-FileHash artifacts/*.zip -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $([IO.Path]::GetFileName($_.Path))" } | Set-Content artifacts/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: |
+            artifacts/*.zip
+            artifacts/*.json
+            artifacts/SHA256SUMS.txt
+  release:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: release-files
+      - name: Publish v1.0.0 if absent
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          if gh release view v1.0.0 > /dev/null 2>&1; then
+            echo 'v1.0.0 already exists; keeping published assets unchanged.'
+          else
+            gh release create v1.0.0 release-files/* --target "$COMMIT_SHA" --title 'SecretSanta API v1.0.0' --notes 'ASP.NET Core 9 API, SQLite migrations, JWT roles, secret draw, reports, automated tests and Postman collection. Windows x64 self-contained build verified on Windows CI.'
+          fi
