@@ -1,0 +1,41 @@
+name: Angular client verification
+on:
+  push:
+    branches: [main]
+    paths: ['client/**', 'server/**', '.github/workflows/client.yml']
+  pull_request:
+    paths: ['client/**', 'server/**', '.github/workflows/client.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.321'
+      - run: npm ci
+        working-directory: client
+      - run: npm test
+        working-directory: client
+      - run: npm run build
+        working-directory: client
+      - run: npx playwright install --with-deps chromium
+        working-directory: client
+      - run: npm run test:e2e
+        working-directory: client
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: client-test-results
+          path: |
+            client/playwright-report/
+            client/test-results/
